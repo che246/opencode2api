@@ -16,18 +16,21 @@
 - 多层级鉴权路由：public / auto / `zen:` / `go:` 前缀
 - SOCKS5 支持：直连、指定代理、轮询代理
 - Web 管理面板：修改配置、查看统计、刷新上游会话
-- GitHub Actions：多平台 release 二进制（Linux / macOS / Windows / FreeBSD）
-- GitHub Actions：多架构 Docker 镜像发布到 GHCR（`linux/amd64`、`linux/arm64`）
-- 仅一个 Go 依赖（`lumberjack`）；以单个静态二进制交付
+- GitHub Actions：CI 检查和发布到 GHCR 的多架构 Docker 镜像（`linux/amd64`、`linux/arm64`）
+- 依赖精简（日志轮换、uTLS HTTP/2 指纹、压缩）；以单个静态二进制交付
 
 ## 开发结构
 
 ```text
 cmd/opencode2api/         # 可执行入口
 internal/app/             # 代理核心：handler、协议转换、上游调用、管理面板
+internal/config/          # 只读配置快照
 internal/domain/          # 协议 DTO
-internal/ids/             # 响应 ID 规范化
+internal/logging/         # 结构化日志与日志轮换
+internal/modelsdev/       # models.dev 目录缓存与模型能力
 internal/random/          # 随机 ID 工具
+internal/stats/           # token 用量与请求统计
+internal/util/            # 共享工具
 ```
 
 本地构建：
@@ -293,13 +296,23 @@ make build
 生成本地多平台 release 包：
 
 ```bash
-make release-snapshot VERSION=v0.7.0
+make release-snapshot VERSION=vX.Y.Z
 ls dist/
 ```
 
-## 自动 Release
+## 发布
 
-推送 `v*` tag 后，GitHub Actions 会先运行一次格式、测试和 vet 检查，然后用 matrix 并发构建以下目标：
+`.github/workflows/ci.yml` 在推送到 `main`、Pull Request 和手动触发时运行：`gofmt -l .`、`go test ./...`、`go vet ./...` 和构建。
+
+推送 `v*` tag 会触发 `.github/workflows/docker.yml`，运行 `go test ./...` 后把多架构 Docker 镜像发布到 GHCR（`<tag>` 和 `latest`）。它不会构建二进制包。
+
+二进制包在本地生成：
+
+```bash
+make release-snapshot VERSION=vX.Y.Z
+```
+
+脚本会在 `dist/` 下生成以下目标：
 
 - `linux/amd64`
 - `linux/arm64`
@@ -311,18 +324,18 @@ ls dist/
 - `freebsd/amd64`
 - `freebsd/arm64`
 
-发布命令：
+每个包包含二进制、`README.md`、`config.example.json` 和 `LICENSE`；`dist/checksums.txt` 包含全部 SHA256。要让一键安装脚本能安装新版本，需要手动把 `.tar.gz` 和 `checksums.txt` 上传到对应 tag 的 GitHub Release。
+
+发布 tag：
 
 ```bash
-git tag v0.7.0
-git push origin v0.7.0
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
-
-Release 会包含每个平台的 `.tar.gz` 包和统一生成的 `checksums.txt`。
 
 ## Docker
 
-Dockerfile 支持多架构并发布到 GHCR。拉取镜像：
+Docker 镜像由 `.github/workflows/docker.yml` 多架构构建，并在 `v*` tag 时发布到 GHCR。拉取镜像：
 
 ```bash
 docker pull ghcr.io/6kmfi6hp/opencode2api:latest
@@ -360,6 +373,9 @@ Tor 和 WARP 变体见 [Docker Compose 部署模版](deploy/compose/README.md)�
 | `force_disable_thinking` | 设为 `true` 时禁用 thinking/reasoning 并从返回中移除。 |
 | `max_tokens_cap` | 全局 `max_tokens` 上限；`0` = 不限制。 |
 | `max_tokens_cap_per_model` | 按模型覆盖；`0` = 该模型不限制。 |
+| `prompt_cache_retention` | 向上游 zen 网关声明 prompt 前缀缓存保留时长：`"24h"`（默认）、`"in_memory"`（约 5 分钟）或 `"off"`（不注入）。 |
+| `cache_control_breakpoints` | 为 `true`（默认）时给接受该字段的模型附加 Anthropic 风格 `cache_control` 断点（`ttl: 1h`）；GLM/Zhipu 模型自动跳过。 |
+| `socks5_sticky` | 为 `true`（默认）且 `active_socks5` 为 `__round_robin__` 时，同一会话固定一个出口代理，保持上游 prompt 缓存亲和。 |
 | `socks5_proxies` | SOCKS5 代理列表。 |
 | `active_socks5` | `""` 直连、某个 `addr` 固定代理、或 `__round_robin__` 轮询。 |
 | `socks5_paid_direct` | `true` 时带 key/付费请求绕过 SOCKS5；仅 public/免费走代理。 |

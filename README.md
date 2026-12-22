@@ -16,18 +16,21 @@
 - Multi-tier auth routing: public / auto / `zen:` / `go:` prefixes
 - SOCKS5 support: direct, fixed proxy, or round-robin
 - Web admin panel: edit config, view stats, reload upstream sessions
-- GitHub Actions: multi-platform release binaries (Linux / macOS / Windows / FreeBSD)
-- GitHub Actions: multi-arch Docker image published to GHCR (`linux/amd64`, `linux/arm64`)
-- Single Go dependency (`lumberjack`); ships as one static binary
+- GitHub Actions: CI checks and a multi-arch Docker image published to GHCR (`linux/amd64`, `linux/arm64`)
+- Small dependency set (log rotation, uTLS HTTP/2 fingerprinting, compression); ships as one static binary
 
 ## Project layout
 
 ```text
 cmd/opencode2api/         # executable entrypoint
 internal/app/             # proxy core: handlers, protocol conversion, upstream calls, admin panel
+internal/config/          # read-only config snapshot
 internal/domain/          # protocol DTOs
-internal/ids/             # response ID normalization
+internal/logging/         # structured logging and log rotation
+internal/modelsdev/       # models.dev catalog cache and model capabilities
 internal/random/          # random ID helpers
+internal/stats/           # token usage and request statistics
+internal/util/            # shared helpers
 ```
 
 Build locally:
@@ -293,13 +296,23 @@ make build
 Generate local multi-platform release archives:
 
 ```bash
-make release-snapshot VERSION=v0.7.0
+make release-snapshot VERSION=vX.Y.Z
 ls dist/
 ```
 
 ## Releases
 
-Pushing a `v*` tag triggers GitHub Actions, which first runs formatting, tests, and vet, then builds the following targets in a matrix:
+`.github/workflows/ci.yml` runs on every push to `main`, every pull request, and manual dispatch: `gofmt -l .`, `go test ./...`, `go vet ./...`, and a build.
+
+Pushing a `v*` tag triggers `.github/workflows/docker.yml`, which runs `go test ./...` and publishes the multi-arch Docker image to GHCR (`<tag>` and `latest`). It does not build binary archives.
+
+Binary archives are built locally:
+
+```bash
+make release-snapshot VERSION=vX.Y.Z
+```
+
+The script produces these targets under `dist/`:
 
 - `linux/amd64`
 - `linux/arm64`
@@ -311,18 +324,18 @@ Pushing a `v*` tag triggers GitHub Actions, which first runs formatting, tests, 
 - `freebsd/amd64`
 - `freebsd/arm64`
 
-Publish a release:
+Each archive contains the binary, `README.md`, `config.example.json`, and `LICENSE`; `dist/checksums.txt` holds the SHA256 sums. To make the one-click installers work for a new version, upload the `.tar.gz` files and `checksums.txt` to a GitHub Release manually.
+
+Publish a tag:
 
 ```bash
-git tag v0.7.0
-git push origin v0.7.0
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
-
-Each release includes a per-platform `.tar.gz` and a generated `checksums.txt`.
 
 ## Docker
 
-The Dockerfile is multi-arch and publishes to GHCR. Pull the image:
+The Docker image is built multi-arch by `.github/workflows/docker.yml` and published to GHCR on `v*` tags. Pull the image:
 
 ```bash
 docker pull ghcr.io/6kmfi6hp/opencode2api:latest

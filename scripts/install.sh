@@ -16,7 +16,7 @@ Usage:
 
 Options:
   --repo <owner/repo>       GitHub repository to install from
-  --version <version>       Release tag, for example v0.5.0
+  --version <version>       Release tag, for example vX.Y.Z
   --install-dir <path>      Binary install directory (default: ~/.opencode2api/bin)
   --no-modify-path          Do not append the install directory to shell startup files
   --check                   Print detected OS/arch/download URL without installing

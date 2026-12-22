@@ -1,71 +1,40 @@
 # 发布流程
 
-Release 由 `.github/workflows/release.yml` 管理。工作流分为三段：
+当前仓库只有两个 GitHub Actions 工作流，发布相关行为以下面的工作流和 `scripts/` 为准。
 
-- `verify`：只运行一次格式检查、测试和 vet。
-- `build`：使用 GitHub Actions matrix 并发编译每个系统版本，每个目标独立上传 artifact。
-- `publish`：下载全部目标产物，统一生成 `checksums.txt`，再创建或更新 GitHub Release。
+## 持续集成（ci.yml）
 
-## 触发方式
-
-推荐通过 tag 触发：
-
-```bash
-git tag v0.7.0
-git push origin v0.7.0
-```
-
-也可以在 GitHub Actions 页面手动运行 Release workflow，并输入版本号。
-
-## 构建内容
-
-`verify` job 会先执行：
+`.github/workflows/ci.yml` 在推送到 `main`、Pull Request 和手动触发时运行：
 
 ```bash
 gofmt -l .
 go test ./...
 go vet ./...
+go build -trimpath ...
 ```
 
-随后 `build` matrix 会并发调用 `scripts/build-release.sh` 交叉编译：
+## Docker 镜像（docker.yml）
 
-- `linux/amd64`
-- `linux/arm64`
-- `linux/arm/v7`
-- `darwin/amd64`
-- `darwin/arm64`
-- `windows/amd64`
-- `windows/arm64`
-- `freebsd/amd64`
-- `freebsd/arm64`
+`.github/workflows/docker.yml` 在推送 `v*` tag 或手动触发时运行：
 
-每个 matrix job 只构建一个目标，因此某个平台失败时可以直接在对应 job 里定位。每个包包含：
+1. `go test ./...`
+2. 使用 Buildx 构建并推送 GHCR 镜像。
 
-- `opencode2api` 或 `opencode2api.exe`
-- `README.md`
-- `config.example.json`
-- `LICENSE`
-
-`publish` job 会在所有平台构建完成后生成 `dist/checksums.txt`，其中包含所有压缩包的 SHA256。
-
-## Docker 镜像
-
-Docker 镜像由 `.github/workflows/docker.yml` 发布到 GHCR：
-
-- `main` 分支推送：发布 `ghcr.io/<owner>/<repo>:main`、`latest` 和 `sha-<short_sha>`。
-- `v*` tag 推送：发布 `ghcr.io/<owner>/<repo>:vX.Y.Z` 和 `sha-<short_sha>`。
-- 手动运行 workflow：按当前 ref 发布对应 tag。
-
-工作流会先执行：
+发布 tag：
 
 ```bash
-go test ./...
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
-然后通过 Buildx 构建并推送：
+镜像标签：
 
-- `linux/amd64`
-- `linux/arm64`
+- `v*` tag：`ghcr.io/<owner>/<repo>:<tag>` 和 `latest`
+- 手动运行非 tag ref：只有 `latest`
+
+平台为 `linux/amd64`、`linux/arm64`。`main` 分支推送不会触发该工作流。
+
+工作流不会创建 GitHub Release，也不会编译二进制包。
 
 发布 GHCR 需要 workflow 权限：
 
@@ -77,13 +46,55 @@ permissions:
 
 工作流使用仓库自带的 `GITHUB_TOKEN` 登录 `ghcr.io`。第一次发布的 package 可能默认为 private；如果要公开拉取，需要在 GitHub Packages 页面把可见性改为 public。
 
+## 二进制发布包
+
+二进制包由 `scripts/build-release.sh` 在本地生成：
+
+```bash
+make release-snapshot VERSION=vX.Y.Z
+```
+
+`dist/` 下会生成以下目标（每个目标一个 `.tar.gz`）：
+
+- `linux/amd64`
+- `linux/arm64`
+- `linux/arm/v7`
+- `darwin/amd64`
+- `darwin/arm64`
+- `windows/amd64`
+- `windows/arm64`
+- `freebsd/amd64`
+- `freebsd/arm64`
+
+每个包包含 `opencode2api` 或 `opencode2api.exe`、`README.md`、`config.example.json`、`LICENSE`；`dist/checksums.txt` 包含全部压缩包的 SHA256。
+
+仓库没有自动上传 GitHub Release 的工作流。要让 `scripts/install.sh` / `scripts/install.ps1` 能安装新版本，需要手动把 `dist/*.tar.gz` 和 `dist/checksums.txt` 上传到对应 tag 的 Release，例如：
+
+```bash
+gh release create vX.Y.Z dist/*.tar.gz dist/checksums.txt --title vX.Y.Z
+```
+
+安装脚本默认读取 GitHub 的 latest Release，它可能落后于仓库最新 tag；必要时用 `--version` 固定到已上传资产的 tag。
+
+## 打 tag
+
+`scripts/release.sh` 负责预检、创建并推送 tag：
+
+```bash
+./scripts/release.sh patch        # 下一个补丁版本
+./scripts/release.sh minor -n     # 干跑预览
+./scripts/release.sh vX.Y.Z
+```
+
+脚本会运行 `gofmt -l ./cmd ./internal`、`go vet ./...`、`go test ./...`，然后创建并推送 tag（同时推送当前分支）。推送 tag 后只触发 Docker 镜像工作流；二进制包仍需按上一节生成并上传。
+
 ## 本地预检
 
 ```bash
 make fmt
 make test
 make vet
-make release-snapshot VERSION=v0.7.0
+make release-snapshot VERSION=vX.Y.Z
 ```
 
 确认 `dist/` 里有各平台 `.tar.gz` 和 `checksums.txt` 后再推 tag。
@@ -119,10 +130,10 @@ Windows：
 
 ## 单目标构建
 
-CI matrix 和本地调试共用同一个脚本。要只构建某个目标：
+本地发布和调试共用同一个脚本。要只构建某个目标：
 
 ```bash
-TARGETS="linux/amd64" CHECKSUMS=false VERSION=v0.7.0 ./scripts/build-release.sh
+TARGETS="linux/amd64" CHECKSUMS=false VERSION=vX.Y.Z ./scripts/build-release.sh
 ```
 
 `TARGETS` 可以放多个以空格分隔的目标，例如：

@@ -7,7 +7,7 @@ Usage from PowerShell:
   irm https://raw.githubusercontent.com/6Kmfi6HP/opencode2api/main/scripts/install.ps1 | iex
 
 Options:
-  -Version <tag>           Release tag, for example v0.5.0
+  -Version <tag>           Release tag, for example vX.Y.Z
   -Repo <owner/repo>       GitHub repository to install from
   -InstallDir <path>       Binary install directory
   -NoModifyPath            Do not add the install directory to the user PATH

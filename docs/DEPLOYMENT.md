@@ -6,11 +6,11 @@
 
 ## 使用 release 二进制
 
-从 GitHub Releases 下载对应系统的包：
+从 GitHub Releases 下载对应系统的包（资产由 `scripts/build-release.sh` 生成并手动上传）：
 
 ```bash
-tar -xzf opencode2api_v0.1.0_linux_amd64.tar.gz
-cd opencode2api_v0.1.0_linux_amd64
+tar -xzf opencode2api_vX.Y.Z_linux_amd64.tar.gz
+cd opencode2api_vX.Y.Z_linux_amd64
 cp config.example.json config.json
 ./opencode2api -port 8000 -config config.json -password "change-me"
 ```

@@ -1,6 +1,6 @@
 # opencode2api 一键安装与 launch 使用
 
-`opencode2api` 的 GitHub Release 已经提供多个系统的静态二进制。安装脚本会根据当前系统自动选择对应的 `.tar.gz`，下载、校验 SHA256，并安装到用户目录，然后给出 `launch claude` / `launch codex` 的下一步命令。
+`opencode2api` 的 GitHub Release 提供多个系统的静态二进制（由 `scripts/build-release.sh` 生成并手动上传）。安装脚本会根据当前系统自动选择对应的 `.tar.gz`，下载、校验 SHA256，并安装到用户目录，然后给出 `launch claude` / `launch codex` 的下一步命令。
 
 ## 支持范围
 
@@ -49,14 +49,14 @@ irm https://raw.githubusercontent.com/6Kmfi6HP/opencode2api/main/scripts/install
 
 ## 固定版本、自定义仓库和目录
 
-安装脚本默认读取 `6Kmfi6HP/opencode2api` 的最新 Release。发布新版本时，用户可以直接固定到某个 tag。
+安装脚本默认读取 `6Kmfi6HP/opencode2api` 的最新 Release。发布新版本时，用户可以直接固定到某个 tag。安装脚本使用 GitHub 的 latest Release，它可能落后于仓库最新 tag；如果新版本尚未上传资产，请用 `--version` 指定已发布的 tag。
 
 ### Unix 参数 / 环境变量
 
 | 参数 | 环境变量 | 说明 |
 | --- | --- | --- |
 | `--repo <owner/repo>` | `OPENCODE2API_REPO` | GitHub 仓库 |
-| `--version <tag>` | `OPENCODE2API_VERSION` | Release tag，例如 `v0.7.0` |
+| `--version <tag>` | `OPENCODE2API_VERSION` | Release tag，例如 `vX.Y.Z` |
 | `--install-dir <path>` | `OPENCODE2API_INSTALL_DIR` | 安装目录 |
 | `--no-modify-path` | | 不修改 shell 启动文件 |
 | `--check` | | 只打印检测结果和下载地址，不安装 |
@@ -64,25 +64,25 @@ irm https://raw.githubusercontent.com/6Kmfi6HP/opencode2api/main/scripts/install
 示例：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/6Kmfi6HP/opencode2api/main/scripts/install.sh | bash -s -- --version v0.7.0
+curl -fsSL https://raw.githubusercontent.com/6Kmfi6HP/opencode2api/main/scripts/install.sh | bash -s -- --version vX.Y.Z
 
-OPENCODE2API_VERSION=v0.7.0 OPENCODE2API_INSTALL_DIR="$HOME/bin" bash install.sh --no-modify-path
+OPENCODE2API_VERSION=vX.Y.Z OPENCODE2API_INSTALL_DIR="$HOME/bin" bash install.sh --no-modify-path
 ```
 
 发布前用于检查资产名和下载地址：
 
 ```bash
-OPENCODE2API_VERSION=v0.7.0 bash scripts/install.sh --check
+OPENCODE2API_VERSION=vX.Y.Z bash scripts/install.sh --check
 ```
 
 ### Windows 参数
 
 ```powershell
 # 只打印检测结果和下载地址
-irm https://raw.githubusercontent.com/6Kmfi6HP/opencode2api/main/scripts/install.ps1 | iex -Version v0.7.0 -CheckOnly
+irm https://raw.githubusercontent.com/6Kmfi6HP/opencode2api/main/scripts/install.ps1 | iex -Version vX.Y.Z -CheckOnly
 
 # 固定版本，不修改用户 PATH
-& C:\path\to\install.ps1 -Version v0.7.0 -InstallDir "$HOME\.opencode2api\bin" -NoModifyPath
+& C:\path\to\install.ps1 -Version vX.Y.Z -InstallDir "$HOME\.opencode2api\bin" -NoModifyPath
 ```
 
 支持的参数：
@@ -106,17 +106,17 @@ opencode2api_<version>_<goos>_<goarch>_<variant>.tar.gz
 checksums.txt
 ```
 
-当前发布目标：
+资产命名示例：
 
-- `opencode2api_v0.7.0_linux_amd64.tar.gz`
-- `opencode2api_v0.7.0_linux_arm64.tar.gz`
-- `opencode2api_v0.7.0_linux_arm_v7.tar.gz`
-- `opencode2api_v0.7.0_darwin_amd64.tar.gz`
-- `opencode2api_v0.7.0_darwin_arm64.tar.gz`
-- `opencode2api_v0.7.0_windows_amd64.tar.gz`
-- `opencode2api_v0.7.0_windows_arm64.tar.gz`
-- `opencode2api_v0.7.0_freebsd_amd64.tar.gz`
-- `opencode2api_v0.7.0_freebsd_arm64.tar.gz`
+- `opencode2api_vX.Y.Z_linux_amd64.tar.gz`
+- `opencode2api_vX.Y.Z_linux_arm64.tar.gz`
+- `opencode2api_vX.Y.Z_linux_arm_v7.tar.gz`
+- `opencode2api_vX.Y.Z_darwin_amd64.tar.gz`
+- `opencode2api_vX.Y.Z_darwin_arm64.tar.gz`
+- `opencode2api_vX.Y.Z_windows_amd64.tar.gz`
+- `opencode2api_vX.Y.Z_windows_arm64.tar.gz`
+- `opencode2api_vX.Y.Z_freebsd_amd64.tar.gz`
+- `opencode2api_vX.Y.Z_freebsd_arm64.tar.gz`
 
 ## 安装后启动 launch
 
@@ -162,15 +162,15 @@ opencode2api.exe -version
 如果不想使用脚本，也可以从 [Releases](https://github.com/6Kmfi6HP/opencode2api/releases) 下载当前平台对应的 `.tar.gz`，解压后自行放置 `opencode2api` / `opencode2api.exe` 到已在 `PATH` 中的目录。
 
 ```bash
-tar -xzf opencode2api_v0.7.0_linux_amd64.tar.gz
-./opencode2api_v0.7.0_linux_amd64/opencode2api -version
+tar -xzf opencode2api_vX.Y.Z_linux_amd64.tar.gz
+./opencode2api_vX.Y.Z_linux_amd64/opencode2api -version
 ```
 
 Windows：
 
 ```powershell
-tar -xzf .\opencode2api_v0.7.0_windows_amd64.tar.gz
-.\opencode2api_v0.7.0_windows_amd64\opencode2api.exe -version
+tar -xzf .\opencode2api_vX.Y.Z_windows_amd64.tar.gz
+.\opencode2api_vX.Y.Z_windows_amd64\opencode2api.exe -version
 ```
 
 ## 发布时检查清单
